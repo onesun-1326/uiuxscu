@@ -32,7 +32,7 @@
     </div>
 
     <!-- click 이벤트 : 좁은 화면에서 메뉴 열기·닫기. JS가 켜졌을 때만 보임(script.js의 setMenuOpen) -->
-    <button type="button" id="menuToggle" class="menu-toggle" aria-controls="main-nav" aria-expanded="false" hidden>메뉴 열기</button>
+    <button type="button" id="menuToggle" class="menu-toggle" aria-controls="main-nav" aria-expanded="false" data-open-label="메뉴 열기" data-close-label="메뉴 닫기" hidden>메뉴 열기</button>
 
     <!-- 메뉴 : 현재 위치는 script.js(updateCurrentNav)가 aria-current="page"로 표시 -->
     <nav id="main-nav" class="main-nav" aria-label="주요 메뉴">
@@ -41,7 +41,7 @@
         <li><a href="#fields">작업 분야</a></li>
         <li><a href="#works">작업물</a></li>
         <li><a href="#contact">문의하기</a></li>
-        <li><a href="#history">내 문의</a></li>
+        <li><a href="#history">문의내역</a></li>
       </ul>
     </nav>
   </header>
@@ -70,9 +70,9 @@
       <!-- click 이벤트 : 탭 전환 -->
       <div class="tabs" role="tablist" aria-label="작업 분야 선택">
         <!-- role="tab" : 스크린리더에 탭이라고 알림. 선택된 탭만 Tab 키로 닿고, 탭 사이는 ←/→/Home/End 키로 이동 -->
-        <button type="button" class="tab is-active" role="tab" id="tab-3d" aria-controls="field-3d" aria-selected="true" data-target="#field-3d">3D 그래픽</button>
-        <button type="button" class="tab" role="tab" id="tab-illust" aria-controls="field-illust" aria-selected="false" tabindex="-1" data-target="#field-illust">2D 일러스트</button>
-        <button type="button" class="tab" role="tab" id="tab-video" aria-controls="field-video" aria-selected="false" tabindex="-1" data-target="#field-video">AI 영상</button>
+        <button type="button" class="tab is-active" role="tab" id="tab-3d" aria-controls="field-3d" aria-selected="true">3D 그래픽</button>
+        <button type="button" class="tab" role="tab" id="tab-illust" aria-controls="field-illust" aria-selected="false" tabindex="-1">2D 일러스트</button>
+        <button type="button" class="tab" role="tab" id="tab-video" aria-controls="field-video" aria-selected="false" tabindex="-1">AI 영상</button>
       </div>
 
       <div id="field-3d" class="panel is-active" role="tabpanel" aria-labelledby="tab-3d">
@@ -102,7 +102,7 @@
       <h2>작업물</h2>
 
       <!-- click 이벤트 : 분야 필터. 선택된 버튼은 aria-pressed="true"이고 글씨·테두리·밑줄도 달라짐 -->
-      <div class="work-filter" role="group" aria-label="작업 분야별 보기">
+      <div id="workFilter" class="work-filter" role="group" aria-label="작업 분야별 보기">
         <button type="button" class="filter-button" data-category="all" aria-pressed="true">전체</button>
         <button type="button" class="filter-button" data-category="3d" aria-pressed="false">3D 그래픽</button>
         <button type="button" class="filter-button" data-category="illust" aria-pressed="false">2D 일러스트</button>
@@ -124,6 +124,42 @@
     -->
     <section id="contact" class="contact-card">
       <h2>문의하기</h2>
+
+      <!--
+        자주 묻는 질문 : 아코디언 (12강)
+        질문 버튼을 누르면 바로 아래 답변이 펼쳐지고, 다시 누르면 접힘. 여러 개를 동시에 펼칠 수 있음.
+        페이지 흐름 안에서 펼쳐지므로 답을 보면서 아래 문의 폼을 계속 쓸 수 있음 (모달과의 차이).
+        JS가 꺼져 있으면 모든 답변이 펼쳐진 채로 보이고, JS가 켜지면 initAccordion()이 접은 상태로 시작함.
+      -->
+      <div class="faq">
+        <h3 id="faqTitle">문의 전에 자주 묻는 질문</h3>
+
+        <div class="accordion" role="group" aria-labelledby="faqTitle">
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button type="button" class="accordion-button" id="faq-q1" aria-expanded="true" aria-controls="faq-a1">
+                <span class="accordion-question">어떤 작업을 의뢰할 수 있나요?</span>
+                <span class="accordion-icon" aria-hidden="true"></span>
+              </button>
+            </h4>
+            <div id="faq-a1" class="accordion-panel" role="region" aria-labelledby="faq-q1">
+              <p>3D 환경·배경 모델링, 동물을 주제로 한 2D 일러스트와 굿즈 디자인, AI 영상 제작을 의뢰받습니다. 분야별 예시는 위의 작업물에서 볼 수 있습니다.</p>
+            </div>
+          </div>
+
+          <div class="accordion-item">
+            <h4 class="accordion-heading">
+              <button type="button" class="accordion-button" id="faq-q2" aria-expanded="true" aria-controls="faq-a2">
+                <span class="accordion-question">견적과 비용은 어떻게 알 수 있나요?</span>
+                <span class="accordion-icon" aria-hidden="true"></span>
+              </button>
+            </h4>
+            <div id="faq-a2" class="accordion-panel" role="region" aria-labelledby="faq-q2">
+              <p>작업 범위와 일정에 따라 비용이 달라 정해진 가격표는 없습니다. 아래 문의 폼에 작업 내용과 희망 일정을 남겨 주시면 확인 후 견적을 보내 드립니다.</p>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- input 이벤트의 결과가 표시되는 자리 -->
       <p id="greeting" aria-live="polite">방문해주셔서 감사합니다.</p>
@@ -362,7 +398,7 @@
     <div class="modal-overlay" data-close></div>
 
     <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <button type="button" class="modal-close" data-close aria-label="닫기">✕</button>
+      <button type="button" class="modal-close" data-close aria-label="작업 상세 창 닫기">✕</button>
 
       <!-- 이미지 또는 영상 플레이어가 들어가는 자리 -->
       <div id="modalMedia" class="modal-media"></div>

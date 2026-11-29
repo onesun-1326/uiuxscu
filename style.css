@@ -609,6 +609,106 @@ body.dark .filter-button[aria-pressed="true"]{
     border-radius: 12px;
 }
 
+/* ===== 아코디언 (12강) : 자주 묻는 질문 =====
+   .accordion        : 묶음 (질문 여러 개)
+   .accordion-item   : 질문 + 답변 한 쌍
+   .accordion-button : 질문 버튼. aria-expanded 값으로 펼침 상태를 표시
+   .accordion-panel  : 답변. is-collapsed 가 붙으면 숨김 (JS 공통 함수 setExpanded 가 붙이고 뗌)
+   다른 곳에 아코디언이 필요하면 같은 클래스 구조로 HTML만 추가하면 됨. 색은 모두 변수라 다크 모드도 자동. */
+
+.faq{
+    margin-bottom: 32px;
+}
+
+.faq h3{
+    margin-bottom: 12px;
+}
+
+.accordion{
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.accordion-item{
+    border: 1px solid var(--input-border);   /* 항목 경계 : 배경과 3:1 이상 */
+    border-radius: 10px;
+    background-color: var(--surface);
+    overflow: hidden;
+}
+
+.accordion-heading{
+    margin: 0;
+    font-size: inherit;
+}
+
+/* 기본 button 규칙(초록 배경)을 덮어써서 목록 줄처럼 보이게 함 */
+.accordion-button{
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    min-height: 48px;
+    padding: 14px 18px;
+    border-radius: 0;
+    color: var(--text);
+    background-color: var(--surface);
+    font-weight: 700;
+    text-align: left;
+}
+
+.accordion-button:hover{
+    color: var(--text);
+    background-color: var(--surface-soft);
+}
+
+/* 펼친 상태 : 배경 + 왼쪽 굵은 선 + 아이콘 모양(＋ → −) 세 가지가 함께 바뀜. 색만으로 구분하지 않음 */
+.accordion-button[aria-expanded="true"]{
+    background-color: var(--surface-soft);
+    box-shadow: inset 4px 0 0 var(--green);
+}
+
+.accordion-button:focus-visible{
+    outline-offset: -3px;   /* 항목 테두리 안쪽에 초점선을 그려 잘리지 않게 함 */
+}
+
+.accordion-icon{
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    color: var(--green);
+    font-size: 18px;
+    line-height: 1;
+}
+
+.accordion-icon::before{
+    content: "+";
+}
+
+.accordion-button[aria-expanded="true"] .accordion-icon::before{
+    content: "−";
+}
+
+.accordion-panel{
+    padding: 4px 18px 16px 22px;
+    border-top: 1px solid var(--border-soft);
+    background-color: var(--surface-soft);
+}
+
+.accordion-panel p{
+    margin: 12px 0 0;
+}
+
+/* 접힌 답변 (JS가 켜졌을 때만 붙음. JS가 없으면 모든 답변이 보임) */
+.accordion-panel.is-collapsed{
+    display: none;
+}
+
 /* 입력 항목이 여러 개이므로 세로 정렬. */
 form {
     display: flex;

@@ -110,83 +110,241 @@ function handleThemeClick() {
 themeButton.addEventListener("click", handleThemeClick);
 
 
-/* ========== 작업 분야 탭 (click 이벤트) ========== */
+/* ==========================================================
+   공통 UI 컴포넌트 함수 (12강)
+   같은 동작은 함수 하나로 만들고, 화면의 여러 곳에서 불러 씀.
+   - setExpanded / initAccordion : 펼침·접힘 (FAQ 아코디언 + 모바일 메뉴)
+   - initTabs                    : 탭 묶음 (작업 분야)
+   - setPressed / initFilterGroup : 하나만 고르는 필터 버튼 (작업물 + 내 문의)
+   - openDialog / closeDialog    : 모달 창 (작업 상세 창)
+   ========================================================== */
 
-const tabs = document.querySelectorAll(".tab");
-const panels = document.querySelectorAll(".panel");
+/* ---------- 펼침·접힘 (disclosure) ---------- */
 
-// 모든 탭과 패널을 비활성 상태로 되돌림
-function resetTabsAndPanels() {
-  tabs.forEach(function (tab) {
-    tab.classList.remove("is-active");
-    tab.setAttribute("aria-selected", "false");
-    tab.tabIndex = -1;               // 선택되지 않은 탭은 Tab 키 순서에서 빠짐 (←/→ 키로 이동)
+// button 의 aria-controls 로 연결된 영역을 펼치거나 접음.
+// 화면 표시(is-collapsed 클래스), 접근성 속성(aria-expanded), 버튼 문구를 항상 함께 바꿈.
+// 버튼에 data-open-label / data-close-label 이 있으면 상태에 맞는 문구로 바꿈 (예: 메뉴 열기 / 메뉴 닫기)
+function setExpanded(button, isOpen) {
+  const panel = document.getElementById(button.getAttribute("aria-controls"));
+
+  button.setAttribute("aria-expanded", String(isOpen));
+  panel.classList.toggle("is-collapsed", !isOpen);
+
+  if (button.dataset.openLabel && button.dataset.closeLabel) {
+    button.textContent = isOpen ? button.dataset.closeLabel : button.dataset.openLabel;
+  }
+}
+
+function isExpanded(button) {
+  return button.getAttribute("aria-expanded") === "true";
+}
+
+// 아코디언 하나를 준비 : 모든 항목을 접은 채로 시작하고, 클릭 이벤트는 묶음 전체에 한 번만 연결.
+// 항목마다 따로 열고 닫히므로 여러 답변을 동시에 펼쳐 비교할 수 있음.
+function initAccordion(accordion) {
+  const buttons = accordion.querySelectorAll(".accordion-button");
+
+  buttons.forEach(function (button) {
+    setExpanded(button, false);
   });
 
-  panels.forEach(function (panel) {
-    panel.classList.remove("is-active");
-    panel.hidden = true;
+  accordion.addEventListener("click", function (event) {
+    const button = event.target.closest(".accordion-button");
+
+    if (!button) {
+      return;
+    }
+
+    setExpanded(button, !isExpanded(button));   // 열려 있으면 닫고, 닫혀 있으면 엶. 초점은 버튼에 그대로 남음
   });
 }
 
-// 전달받은 탭과 연결된 패널만 활성화
-function activateTab(clickedTab) {
-  const targetSelector = clickedTab.dataset.target;
-  const targetPanel = document.querySelector(targetSelector);
+document.querySelectorAll(".accordion").forEach(initAccordion);
 
-  clickedTab.classList.add("is-active");
-  clickedTab.setAttribute("aria-selected", "true");
-  clickedTab.tabIndex = 0;
 
-  targetPanel.classList.add("is-active");
-  targetPanel.hidden = false;
-}
+/* ---------- 탭 ---------- */
 
-function handleTabClick(event) {
-  resetTabsAndPanels();              // 기존 선택 해제
-  activateTab(event.currentTarget);  // 클릭한 탭만 켜기
-}
+// role="tablist" 묶음 하나를 준비. 탭과 패널은 aria-controls 로 연결되어 있어야 함.
+// 탭 묶음이 더 생겨도 initTabs() 한 줄로 같은 동작(클릭, ←/→/Home/End)을 얻음.
+function initTabs(tablist) {
+  const tabList = Array.from(tablist.querySelectorAll('[role="tab"]'));
 
-tabs.forEach(function (tab) {
-  tab.addEventListener("click", handleTabClick);
-});
+  // 고른 탭 하나만 선택 상태로 만들고, 나머지 탭과 패널은 끔
+  function selectTab(selectedTab) {
+    tabList.forEach(function (tab) {
+      const isSelected = tab === selectedTab;
+      const panel = document.getElementById(tab.getAttribute("aria-controls"));
 
-// 키보드 : ← → 로 이웃 탭, Home/End 로 처음·끝 탭으로 이동하면서 바로 선택
-function handleTabKeydown(event) {
-  const list = Array.from(tabs);
-  const index = list.indexOf(event.currentTarget);
-  let next = -1;
+      tab.classList.toggle("is-active", isSelected);      // 굵은 글씨·밑줄·색 (CSS)
+      tab.setAttribute("aria-selected", String(isSelected));
+      tab.tabIndex = isSelected ? 0 : -1;                 // 선택된 탭만 Tab 키 순서에 남음
 
-  if (event.key === "ArrowRight") {
-    next = (index + 1) % list.length;
-  } else if (event.key === "ArrowLeft") {
-    next = (index - 1 + list.length) % list.length;
-  } else if (event.key === "Home") {
-    next = 0;
-  } else if (event.key === "End") {
-    next = list.length - 1;
+      panel.classList.toggle("is-active", isSelected);
+      panel.hidden = !isSelected;
+    });
   }
 
-  if (next === -1) {
+  tablist.addEventListener("click", function (event) {
+    const tab = event.target.closest('[role="tab"]');
+
+    if (tab) {
+      selectTab(tab);
+    }
+  });
+
+  // 키보드 : ← → 로 이웃 탭, Home/End 로 처음·끝 탭으로 이동하면서 바로 선택
+  tablist.addEventListener("keydown", function (event) {
+    const index = tabList.indexOf(event.target);
+    let next = -1;
+
+    if (index === -1) {
+      return;
+    }
+
+    if (event.key === "ArrowRight") {
+      next = (index + 1) % tabList.length;
+    } else if (event.key === "ArrowLeft") {
+      next = (index - 1 + tabList.length) % tabList.length;
+    } else if (event.key === "Home") {
+      next = 0;
+    } else if (event.key === "End") {
+      next = tabList.length - 1;
+    }
+
+    if (next === -1) {
+      return;
+    }
+
+    event.preventDefault();          // 화면이 좌우·위아래로 움직이지 않게 함
+    selectTab(tabList[next]);
+    tabList[next].focus();
+  });
+}
+
+document.querySelectorAll('[role="tablist"]').forEach(initTabs);
+
+
+/* ---------- 하나만 고르는 필터 버튼 ---------- */
+
+// 버튼 묶음에서 value 와 같은 값을 가진 버튼만 aria-pressed="true" (글씨·테두리·밑줄은 CSS가 같은 속성을 보고 바꿈)
+// dataKey : 버튼의 어떤 data-* 값을 비교할지 (예: "category" → data-category)
+function setPressed(buttons, dataKey, value) {
+  buttons.forEach(function (button) {
+    button.setAttribute("aria-pressed", String(button.dataset[dataKey] === value));
+  });
+}
+
+// 필터 묶음 전체에 클릭 이벤트를 한 번만 연결하고, 고른 값을 onChange 에 넘겨 줌
+function initFilterGroup(group, dataKey, onChange) {
+  group.addEventListener("click", function (event) {
+    const button = event.target.closest(".filter-button");
+
+    if (button) {
+      onChange(button.dataset[dataKey]);
+    }
+  });
+}
+
+
+/* ---------- 모달 창 ---------- */
+
+// 모달이 열려 있는 동안 조작할 수 없게 막을 배경 (모달은 이 세 요소 바깥에 있음)
+const dialogBackground = document.querySelectorAll("body > header, body > main, body > footer");
+let activeDialog = null;   // 지금 열린 모달 : { element, opener, onClose }
+
+// 창 안에서 Tab 키로 닿을 수 있는 요소 목록
+function getFocusable(container) {
+  return Array.from(container.querySelectorAll("a[href], button, input, select, textarea, iframe, [tabindex]:not([tabindex='-1'])"))
+    .filter(function (element) {
+      return !element.disabled && element.offsetParent !== null;
+    });
+}
+
+// dialog : .modal 요소, focusTarget : 열린 뒤 초점을 줄 요소, onClose : 닫을 때 할 정리 작업
+function openDialog(dialog, focusTarget, onClose) {
+  activeDialog = { element: dialog, opener: document.activeElement, onClose: onClose };
+
+  dialog.hidden = false;
+  document.body.classList.add("modal-open");     // 뒷배경 스크롤 막기
+  dialogBackground.forEach(function (element) {
+    element.inert = true;                         // 배경은 클릭·Tab·스크린리더 모두 닿지 않음
+  });
+
+  focusTarget.focus();   // 초점을 창 안으로 옮김. 안 옮기면 키보드 사용자는 창 뒤쪽 페이지에 남음
+}
+
+// restoreFocus : 닫은 뒤 창을 열었던 요소로 초점을 되돌릴지 (다른 곳으로 이동할 때는 false)
+function closeDialog(restoreFocus = true) {
+  if (!activeDialog) {
     return;
   }
 
-  event.preventDefault();          // 화면이 좌우·위아래로 움직이지 않게 함
-  resetTabsAndPanels();
-  activateTab(list[next]);
-  list[next].focus();
+  const closing = activeDialog;
+  activeDialog = null;
+
+  closing.element.hidden = true;
+  document.body.classList.remove("modal-open");
+  dialogBackground.forEach(function (element) {
+    element.inert = false;
+  });
+
+  if (closing.onClose) {
+    closing.onClose();
+  }
+
+  if (restoreFocus && closing.opener && document.contains(closing.opener)) {
+    closing.opener.focus({ preventScroll: true });   // 키보드 사용자가 보던 자리로 돌아감
+  }
 }
 
-tabs.forEach(function (tab) {
-  tab.addEventListener("keydown", handleTabKeydown);
-});
+// 모든 .modal 에 같은 닫기 규칙 : data-close 가 붙은 요소(닫기 버튼, 바깥 덮개)를 누르면 닫힘
+function initDialog(dialog) {
+  dialog.addEventListener("click", function (event) {
+    if (event.target.closest("[data-close]")) {
+      closeDialog();
+    }
+  });
+}
+
+document.querySelectorAll(".modal").forEach(initDialog);
+
+// Esc 로 닫기, Tab 은 창 안에서만 돌게 함 (마지막 요소 다음은 첫 요소로, 첫 요소 이전은 마지막 요소로)
+function handleDialogKeydown(event) {
+  if (!activeDialog) {
+    return;
+  }
+
+  if (event.key === "Escape") {
+    closeDialog();
+    return;
+  }
+
+  if (event.key !== "Tab") {
+    return;
+  }
+
+  const focusable = getFocusable(activeDialog.element);
+  const first = focusable[0];
+  const last = focusable[focusable.length - 1];
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault();
+    last.focus();
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault();
+    first.focus();
+  }
+}
+
+document.addEventListener("keydown", handleDialogKeydown);
 
 
 /* ========== 작업물 그리드 그리기 ========== */
 
 const workGrid = document.querySelector("#workGrid");
 const filterStatus = document.querySelector("#filterStatus");
-const workFilterButtons = document.querySelectorAll(".work-filter .filter-button");
+const workFilter = document.querySelector("#workFilter");
+const workFilterButtons = workFilter.querySelectorAll(".filter-button");
 let currentWorkCategory = "all";   // 지금 선택된 분야 : all, 3d, illust, video
 
 // 작업물 하나를 카드 HTML로 만듦
@@ -220,10 +378,7 @@ function renderWorks() {
 
   workGrid.innerHTML = filtered.map(createCard).join("");
 
-  // 선택된 버튼만 aria-pressed="true" (글씨·테두리·밑줄은 CSS가 같은 속성을 보고 바꿈)
-  workFilterButtons.forEach(function (button) {
-    button.setAttribute("aria-pressed", String(button.dataset.category === currentWorkCategory));
-  });
+  setPressed(workFilterButtons, "category", currentWorkCategory);   // 공통 함수 : 선택된 버튼만 aria-pressed="true"
 
   // 건수 안내 (role="status" 라서 바뀌면 스크린리더가 읽음)
   if (filtered.length === 0) {
@@ -237,13 +392,10 @@ function renderWorks() {
 
 /* ========== 분야 필터 (click 이벤트) ========== */
 
-function handleWorkFilterClick(event) {
-  currentWorkCategory = event.currentTarget.dataset.category;
+// 공통 함수 initFilterGroup : 버튼을 누르면 그 버튼의 data-category 값이 넘어옴
+initFilterGroup(workFilter, "category", function (category) {
+  currentWorkCategory = category;
   renderWorks();
-}
-
-workFilterButtons.forEach(function (button) {
-  button.addEventListener("click", handleWorkFilterClick);
 });
 
 renderWorks(); // 페이지가 열릴 때 한 번 그림
@@ -256,13 +408,12 @@ const modalMedia = document.querySelector("#modalMedia");
 const modalTitle = document.querySelector("#modalTitle");
 const modalDesc = document.querySelector("#modalDesc");
 const modalLink = document.querySelector("#modalLink");
-const modalCloseButton = document.querySelector(".modal-close");
+const modalCloseButton = workModal.querySelector(".modal-close");
 
-let lastFocusedBeforeModal = null; // 창을 열기 직전에 초점이 있던 카드 : 닫을 때 여기로 되돌려 줌
 let currentWork = null; //지금 모달에 열려있는 작업. 버튼을 눌렀을 때 "어떤 작업인지" 알기위해 보관.
 
+// 작업 상세 창 : 창에 넣을 내용만 이 함수가 채우고, 열기·닫기·초점·Esc 는 공통 함수(openDialog)가 맡음
 function openModal(work) {
-  lastFocusedBeforeModal = document.activeElement;   // 어떤 카드로 열었는지 기억
   // 영상이면 플레이어를, 그 외에는 큰 이미지를 넣음
   if (work.category === "video") {
     modalMedia.innerHTML = `
@@ -281,25 +432,12 @@ function openModal(work) {
   modalLink.href = work.link;
   modalLink.textContent = work.linkLabel + " (새 탭)";   // target="_blank" 라서 새 탭에서 열린다고 미리 알림
 
-  workModal.hidden = false;
-  document.body.classList.add("modal-open"); // 뒷배경 스크롤 막기
-
-  modalCloseButton.focus();   // 창이 열리면 초점을 창 안(닫기 버튼)으로 옮김. 안 옮기면 키보드 사용자는 창 뒤쪽 페이지에 남음
-
   currentWork = work;  //문의하기 버튼이 어떤작업인지 알 수 있도록 기억함. 열 때 마다"지금 보는 작업"을 기억.
-}
 
-// restoreFocus : 닫은 뒤 열었던 카드로 초점을 되돌릴지. (문의하기로 이동할 때는 false : 이동한 곳에 초점을 줌)
-function closeModal(restoreFocus = true) {
-  workModal.hidden = true;
-  document.body.classList.remove("modal-open");
-  
-  modalMedia.innerHTML = "";  // 비워주지 않으면 모달을 닫아도 영상 소리가 계속 납니다
-
-  if (restoreFocus && lastFocusedBeforeModal && document.contains(lastFocusedBeforeModal)) {
-    lastFocusedBeforeModal.focus({ preventScroll: true });   // 키보드 사용자가 보던 자리로 돌아감
-  }
-  lastFocusedBeforeModal = null;
+  // 공통 함수로 엶 : 초점은 닫기 버튼으로. 닫을 때는 영상을 비움 (비우지 않으면 닫아도 영상 소리가 계속 남)
+  openDialog(workModal, modalCloseButton, function () {
+    modalMedia.innerHTML = "";
+  });
 }
 
 // 카드는 JS가 나중에 만들기 때문에, 부모인 그리드에 이벤트를 겁니다
@@ -318,31 +456,15 @@ function handleGridClick(event) {
 
 workGrid.addEventListener("click", handleGridClick);
 
-// 닫기 버튼과 바깥 덮개 클릭
-function handleModalClick(event) {
-  if (event.target.dataset.close !== undefined) {
-    closeModal();
-  }
-}
-
-workModal.addEventListener("click", handleModalClick);
-
-// ESC 키로 닫기 (키보드만 쓰는 사람에게는 유일한 닫기 방법)
-function handleKeydown(event) {
-  if (event.key === "Escape" && workModal.hidden === false) {
-    closeModal();
-  }
-}
-
-document.addEventListener("keydown", handleKeydown);
+// 닫기 버튼·바깥 덮개 클릭, Esc, Tab 가두기는 위의 공통 모달 함수(initDialog, handleDialogKeydown)가 처리
 
 // 모달안의 "이작업으로 문의하기" :  모달을 닫고 contact로 이동
 const modalInquiryButton = document.querySelector("#modalInquiryButton");   // 모달의 "이 작업으로 문의하기 버튼."
 
 function handleModalInquiryClick(){
-  const work = currentWork;     //모달을 닫기전에 closeModal()이 currentWork를 지울 수 있어 닫기전에 변수를 잡아둠.
+  const work = currentWork;     //모달을 닫기전에 closeDialog()가 currentWork를 지울 수 있어 닫기전에 변수를 잡아둠.
 
-  closeModal(false);            //모달을 닫음. 초점은 되돌리지 않고 아래 함수가 문의 폼으로 옮김.
+  closeDialog(false);           //모달을 닫음. 초점은 되돌리지 않고 아래 함수가 문의 폼으로 옮김.
   startInquiryFromWork(work);   //아래의 작업물에서 문의로 이어지는 블록함수(문의 흐름시작)
 }
 
@@ -1180,9 +1302,7 @@ function getVisibleHistory(records) {
 
 // 필터 버튼의 선택 표시를 현재 필터에 맞춤. aria-pressed가 CSS 선택 표시도 겸함
 function updateHistoryButtons() {
-  historyFilterButtons.forEach(function (button) {
-    button.setAttribute("aria-pressed", String(button.dataset.filter === currentHistoryFilter));
-  });
+  setPressed(historyFilterButtons, "filter", currentHistoryFilter);   // 작업물 필터와 같은 공통 함수
 }
 
 // 저장된 기록을 읽어 목록·항목 수 안내·결과 없음 안내를 한 번에 다시 그림
@@ -1218,19 +1338,11 @@ function renderHistory() {
   }
 }
 
-// 필터 버튼은 목록을 다시 그려도 그대로 남으므로 한 번만 연결하면 됨
-function handleHistoryFilterClick(event) {
-  const button = event.target.closest(".filter-button");
-
-  if (!button) {
-    return;
-  }
-
-  currentHistoryFilter = button.dataset.filter;
+// 필터 버튼은 목록을 다시 그려도 그대로 남으므로 한 번만 연결하면 됨 (작업물 필터와 같은 공통 함수)
+initFilterGroup(document.querySelector(".history-filter"), "filter", function (filter) {
+  currentHistoryFilter = filter;
   renderHistory();
-}
-
-document.querySelector(".history-filter").addEventListener("click", handleHistoryFilterClick);
+});
 
 // 결과가 없을 때 : 전체로 되돌림. 눌렀던 버튼이 사라지므로 초점을 '전체' 필터로 옮김
 function handleHistoryShowAllClick() {
@@ -1356,10 +1468,9 @@ window.addEventListener("hashchange", handleHashChange);
 window.addEventListener("load", handleHashChange);
 
 // 모바일 메뉴 : 표시 상태, 버튼 문구, aria-expanded를 한 번에 맞춤
+// FAQ 아코디언과 같은 공통 함수 setExpanded 를 사용 (화면 표시, aria-expanded, 버튼 문구를 함께 바꿈)
 function setMenuOpen(isOpen) {
-  mainNav.classList.toggle("is-collapsed", !isOpen);
-  menuToggle.textContent = isOpen ? "메뉴 닫기" : "메뉴 열기";
-  menuToggle.setAttribute("aria-expanded", String(isOpen));
+  setExpanded(menuToggle, isOpen);
 }
 
 function handleMenuToggleClick() {

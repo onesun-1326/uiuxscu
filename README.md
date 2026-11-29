@@ -1,3 +1,65 @@
+## 12강 : 재사용 가능한 UI 컴포넌트
+
+- 서비스 : SEONWON, 3D 환경·2D 일러스트·AI 영상 작업을 보여 주고 작업 문의를 받는 포트폴리오
+- 저장소 : https://github.com/onesun-1326/uiuxscu
+- 배포 주소 : https://onesun-1326.github.io/uiuxscu/
+
+### 구현한 UI 컴포넌트
+| 컴포넌트 | 종류 | 위치 | 사용 목적 | 동작 방법 | 현재 상태 표시 |
+|---|---|---|---|---|---|
+| 자주 묻는 질문 | 아코디언 (신규) | 문의하기 맨 위 | 문의 전에 의뢰 범위와 견적 방법을 바로 확인하고, 답을 펼친 채 아래 문의 폼을 계속 쓸 수 있게 함 | 질문을 클릭하거나 Tab으로 이동해 Enter·Space → 바로 아래에 답변이 펼쳐짐, 다시 누르면 접힘. 여러 질문을 동시에 펼칠 수 있음 | 아이콘 ＋ → −, 배경색, 왼쪽 굵은 선이 함께 바뀜. `aria-expanded="true/false"` |
+| 작업 상세 창 | 모달 (개선) | 작업물 카드 | 목록 위치를 유지한 채 작품 하나를 크게 보고, 그 작업으로 바로 문의 | 카드 클릭·Enter → 창이 열리고 닫기 버튼에 초점. 닫기 버튼·Esc·바깥 클릭으로 닫으면 눌렀던 카드로 초점 복귀. 열린 동안 Tab은 창 안에서만 돎 | 어두운 덮개 위에 창 표시, 배경은 `inert`로 조작 불가, `aria-modal="true"` |
+| 작업 분야 | 탭 (개선) | 작업 분야 | 세 분야 소개를 같은 자리에서 바꿔 보기 | 탭 클릭, 또는 ← → Home End 키 | 선택된 탭은 굵은 글씨·밑줄·테두리 색, `aria-selected="true"` |
+
+모달과 아코디언의 차이 : 아코디언은 페이지 흐름 안에서 펼쳐져 나머지 화면을 계속 쓸 수 있고 초점은 질문 버튼에 남는다. 모달은 페이지 위에 겹쳐 배경을 막고, 초점이 창 안으로 들어갔다가 닫으면 원래 버튼으로 돌아온다. 그래서 FAQ는 아코디언, 작업 상세 보기는 모달로 만들었다.
+
+### 재사용 구조
+| 구분 | 이름 | 어디에 쓰나 |
+|---|---|---|
+| CSS 변수 | `--surface`, `--surface-soft`, `--text`, `--green`, `--input-border`, `--focus` 등 | 모든 컴포넌트의 색. `body.dark`에서 값만 바꿔 다크 모드에 함께 적용 |
+| CSS 클래스 | `.accordion`, `.accordion-item`, `.accordion-button`, `.accordion-icon`, `.accordion-panel` | 아코디언 구조. 다른 곳에 아코디언이 필요하면 같은 클래스로 HTML만 추가 |
+| CSS 클래스 | `.is-collapsed` | 접힌 영역 숨김 (아코디언 답변, 모바일 메뉴) |
+| CSS 클래스 | `.tab`, `.filter-button`, `[aria-pressed="true"]`, `.is-active` | 탭과 필터 버튼 두 묶음이 같은 모양·선택 표시를 공유 |
+| CSS 클래스 | `.modal`, `.modal-overlay`, `.modal-box`, `.modal-close` | 모달 구조 |
+| JS 함수 | `setExpanded(button, isOpen)` | 펼침·접힘 공통 함수. FAQ 아코디언과 모바일 메뉴가 함께 사용. 화면 표시, `aria-expanded`, 버튼 문구(`data-open-label` / `data-close-label`)를 한 번에 바꿈 |
+| JS 함수 | `initAccordion(accordion)` | `.accordion` 묶음마다 한 번 호출. 접은 상태로 시작하고 클릭 이벤트를 묶음 전체에 하나만 연결 |
+| JS 함수 | `initTabs(tablist)` | `role="tablist"` 묶음마다 한 번 호출. 탭과 패널은 `aria-controls`로 연결 |
+| JS 함수 | `setPressed(buttons, dataKey, value)`, `initFilterGroup(group, dataKey, onChange)` | 작업물 분야 필터와 내 문의 유형 필터가 함께 사용 |
+| JS 함수 | `openDialog(dialog, focusTarget, onClose)`, `closeDialog(restoreFocus)`, `initDialog(dialog)` | 모달 열기·닫기·초점 이동과 복귀·배경 `inert`·Esc·Tab 가두기. 작업 상세 창은 창 안 내용만 채움 |
+
+### 기존 컴포넌트 개선 전 → 개선 후
+| 컴포넌트 | 개선 전 | 개선 후 |
+|---|---|---|
+| 모달 | 열기·닫기·Esc 코드가 작업 상세 창 전용(`openModal`, `closeModal`, `handleKeydown`)으로 묶여 있음. 창이 열린 동안 Tab을 계속 누르면 창 뒤쪽 페이지로 초점이 빠져나감. 닫기 버튼 이름이 "닫기" | 공통 함수 `openDialog` / `closeDialog`로 분리. 열린 동안 `header`·`main`·`footer`에 `inert`, Tab·Shift+Tab이 창 안에서 순환. 닫기 버튼 이름 "작업 상세 창 닫기" |
+| 탭 | 페이지 전체의 `.tab`을 한 묶음으로만 처리 (`resetTabsAndPanels`, `activateTab`, `data-target`) | `initTabs(tablist)` 하나로 묶음 단위 처리. 패널 연결은 `aria-controls` 하나로 통일 |
+| 필터 버튼 | 작업물 필터와 내 문의 필터가 `aria-pressed`를 바꾸는 코드를 따로 가짐 | `setPressed` / `initFilterGroup` 공통 함수 사용 |
+| 모바일 메뉴 | 펼침 코드가 메뉴 전용 | 아코디언과 같은 `setExpanded` 사용 |
+
+### 접근성 적용
+- 아코디언 질문은 `h4` 안의 `button`이라 Tab으로 닿고 Enter·Space로 조작. `aria-controls`로 답변과 연결, 답변은 `role="region"` + `aria-labelledby`.
+- 아이콘(＋/−)은 `aria-hidden="true"`. 펼침 상태는 `aria-expanded`로 읽힘.
+- 모든 버튼에 3px 초점 윤곽선. 질문 버튼 높이 48px.
+- 아코디언 글자·테두리·아이콘 대비를 라이트·다크 모드에서 계산해 기준(글자 4.5:1, 테두리·아이콘 3:1) 이상인지 확인.
+- JS가 꺼져 있으면 답변이 모두 펼쳐진 채로 보임.
+
+### 직접 확인 순서
+1. 문의하기에서 질문 두 개를 차례로 눌러 둘 다 펼쳐지는지, 다시 누르면 그 질문만 접히는지 본다.
+2. 답변을 펼친 채로 아래 문의 폼의 문의 유형을 골라 본다.
+3. Tab으로 질문에 이동해 Enter·Space로 펼치고 접는다.
+4. 작업 카드에서 Enter → 창이 열리면 Tab을 여러 번 눌러 초점이 창 밖으로 나가지 않는지 본 뒤, Esc로 닫고 같은 카드로 돌아오는지 본다.
+5. 390px 너비에서 메뉴 열기·닫기와 질문 펼치기를 해 본다.
+6. 다크 모드에서 질문·답변 글씨와 아이콘이 또렷한지 본다.
+
+### 직접 확인 결과 (배포 주소 : https://onesun-1326.github.io/uiuxscu/)
+| 확인 항목 | PC (1280px) | 모바일 (390px) |
+|---|---|---|
+| 아코디언 펼치기·접기, 여러 개 동시 펼침 | (직접 확인 후 기록) | (직접 확인 후 기록) |
+| 펼친 채 문의 폼 사용 | (직접 확인 후 기록) | (직접 확인 후 기록) |
+| 키보드(Tab, Enter, Space)로 아코디언 조작 | (직접 확인 후 기록) | - |
+| 모달 Tab 가두기, Esc 후 카드 복귀 | (직접 확인 후 기록) | - |
+| 메뉴 열기·닫기 | - | (직접 확인 후 기록) |
+| 다크 모드 아코디언 | (직접 확인 후 기록) | (직접 확인 후 기록) |
+
 ## 11강 : 웹 접근성
 - 배포 주소 : https://onesun-1326.github.io/uiuxscu/
 
