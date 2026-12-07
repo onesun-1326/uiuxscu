@@ -592,6 +592,7 @@ function showStep(n) {
   stepStatus.textContent = n + " / " + totalSteps + " 단계 · " + stepNames[n];
   inquiry.step = n;
   linkStatus.textContent = "";        //단계가 바뀌면 이전 연결안내를 지움.
+  saveDraft();                        //단계를 옮길 때도 임시 보관 (13주차, 4단계 완료 화면은 보관하지 않음)
 }
 
 // 단계가 바뀐 뒤 제목으로 포커스를 옮김 (키보드·스크린리더 사용자가 위치를 잃지 않게)
@@ -994,6 +995,7 @@ function setSubmitState(state) {
   contactForm.querySelectorAll(".prev-button, .edit-button").forEach(function (button) {
     button.disabled = saving;
   });
+  draftDiscard.disabled = saving;                       // 저장하는 동안 '처음부터 입력하기'로 지우지 못하게 함 (13주차)
 
   submitStatus.classList.toggle("is-error", state === "failed");
 
@@ -1043,6 +1045,7 @@ function saveInquiry() {
 
   isSaving = false;
   setSubmitState("idle");
+  clearDraft();                   // 저장에 성공한 문의는 '내 문의 내역'에 남으므로 임시 보관값은 지움 (13주차)
 
   currentHistoryFilter = "all";   // 방금 낸 문의가 필터에 가려지지 않게 전체로 되돌리고
   renderHistory();                // 내 문의 내역을 새 기록까지 다시 그림
@@ -1201,10 +1204,179 @@ function showAlreadyLinked(work){
 function handleUnlinkClick() {
   inquiry.relatedWork = null;
   renderWorkLink();
+  saveDraft();        //연결을 끊은 상태도 임시 보관에 반영 (13주차)
   linkStatus.textContent = "작업연결을 해제 했습니다. 선택 값과 입력된 내용은 삭제 되지 않았습니다.";
 }
 
 unlinkButton.addEventListener("click", handleUnlinkClick);    //여기까지 추가됨.
+
+/* ========== 작성 중 임시 보관과 복구 (13주차) ========== */
+/*
+  문제 : 문의를 쓰다가 제출 전에 새로고침하면 빈 1단계로 돌아가 처음부터 다시 써야 했음
+  해결 : 작성 중인 값과 단계를 sessionStorage(이 탭에서만 유지, 탭을 닫으면 사라짐)에 임시 보관
+
+  행동 > 이벤트 > 조건 > 화면 반응 > 다음 상태
+  1. 입력·선택·단계 이동  > input / change / showStep > 입력한 내용이 있음 > "임시 보관" 안내            > 임시값 저장
+  2. 새로고침            > 페이지 열림 > 읽을 수 있는 임시값이 있음  > 값·글자 수·SNS 칸·연결 작업·요약을 채우고 그 단계 표시 > "불러왔어요" + 처음부터 입력하기 버튼
+  3. 처음부터 입력하기   > click > 저장 중이 아님          > 임시값 삭제, 폼 초기화, 1단계            > 임시값 없음
+  4. 제출 성공 / 새 문의 작성 > 저장 성공 / click > 항상  > 임시값 삭제 ('내 문의 내역'은 그대로)       > 임시값 없음
+  5. 임시 보관 실패       > setItem 예외 > 저장소를 쓸 수 없음 > 새로고침하면 사라질 수 있다고 안내     > 화면의 입력은 그대로
+*/
+
+const draftKey = "seonwon-inquiry-draft-v1";   // 작성 중 문의 (sessionStorage). 보낸 문의 목록(localStorage)과 키가 다름
+const draftStatus = document.querySelector("#draftStatus");
+const draftDiscard = document.querySelector("#draftDiscard");
+const draftSavedMessage = "작성 중인 내용은 이 탭에 임시 보관됩니다. 새로고침해도 이어서 쓸 수 있어요.";
+let draftReady = false;   // 페이지를 처음 열 때(복구 전)는 저장하지 않음. 빈 화면이 임시값을 덮어쓰지 않게 함
+
+// 지금 화면의 입력값과 단계를 하나로 묶음 (다음 버튼을 누르기 전의 값도 포함)
+function getDraftValues() {
+  return {
+    step: inquiry.step,
+    type: inquiryType.value,
+    interests: Array.from(interestChecks)
+      .filter(function (check) { return check.checked; })
+      .map(function (check) { return check.value; }),
+    name: visitorName.value,
+    email: emailInput.value,
+    message: messageInput.value,
+    snsOn: snsCheck.checked,
+    sns: snsInput.value,
+    workId: inquiry.relatedWork === null ? null : inquiry.relatedWork.id
+  };
+}
+
+// 아무것도 고르거나 쓰지 않은 빈 양식이면 보관할 필요가 없음
+function hasDraftInput(draft) {
+  return Boolean(draft.type || draft.interests.length || draft.name.trim() || draft.email.trim() ||
+    draft.message.trim() || draft.snsOn || draft.workId !== null);
+}
+
+function saveDraft() {
+  if (!draftReady || inquiry.isComplete || inquiry.step > 3) {
+    return;   // 복구 전, 또는 완료 화면(4단계)에서는 보관하지 않음
+  }
+
+  const draft = getDraftValues();
+
+  if (!hasDraftInput(draft)) {
+    clearDraft();
+    return;
+  }
+
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify(draft));
+
+    if (draftDiscard.hidden && draftStatus.textContent !== draftSavedMessage) {
+      draftStatus.textContent = draftSavedMessage;   // 문구가 바뀔 때만 스크린리더가 읽음 (입력할 때마다 반복해서 읽지 않게)
+    }
+  } catch (error) {
+    draftStatus.textContent = "⚠ 작성 내용을 임시 보관하지 못했어요. 새로고침하면 입력한 내용이 사라질 수 있어요.";
+  }
+}
+
+// 임시값을 읽음. 없거나, 읽을 수 없거나, 형식이 다르면 null (나머지 화면 코드는 그대로 실행)
+function readDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(draftKey));
+
+    if (!draft || typeof draft !== "object" || typeof draft.message !== "string") {
+      return null;
+    }
+
+    return draft;
+  } catch (error) {
+    return null;
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(draftKey);
+  } catch (error) {
+    // 저장소에 접근할 수 없으면 지울 것도 없음
+  }
+
+  draftDiscard.hidden = true;
+  draftStatus.textContent = "";
+}
+
+// 입력 칸의 최대 글자 수(maxlength)를 넘는 값은 잘라서 넣음
+function fitText(control, value) {
+  const text = typeof value === "string" ? value : "";
+  return control.maxLength > 0 ? text.slice(0, control.maxLength) : text;
+}
+
+// 임시값으로 입력값과 화면 상태(안내 문구, 글자 수, SNS 칸, 연결 작업, 요약, 단계)를 함께 되살림
+function restoreDraft() {
+  const draft = readDraft();
+
+  if (draft === null) {
+    return;
+  }
+
+  // 1단계 : 선택 값 (목록에 없는 값이면 고르지 않은 상태로)
+  inquiryType.value = ["collab", "work", "etc"].includes(draft.type) ? draft.type : "";
+  handleInquiryChange();
+
+  const interests = Array.isArray(draft.interests) ? draft.interests : [];
+  interestChecks.forEach(function (check) {
+    check.checked = interests.includes(check.value);
+  });
+
+  // 2단계 : 입력 값
+  visitorName.value = fitText(visitorName, draft.name);
+  emailInput.value = fitText(emailInput, draft.email);
+  messageInput.value = fitText(messageInput, draft.message);
+  snsCheck.checked = draft.snsOn === true;
+  snsInput.value = fitText(snsInput, draft.sns);
+  handleVisitorInput();   // 인사 문구
+  renderSnsField();       // SNS 칸 표시·숨김
+
+  // 작업물에서 시작한 문의라면 연결 작업도 되살림 (지금 목록에 없는 작업이면 연결하지 않음)
+  inquiry.relatedWork = works.find(function (work) {
+    return work.id === draft.workId;
+  }) || null;
+  renderWorkLink();
+
+  refreshAllFields();   // 글자 수와 안내 문구
+  saveStep(1);
+  saveStep(2);
+
+  // 작성하던 단계 : 앞 단계가 아직 올바르지 않으면 그 단계부터 엶
+  let step = [1, 2, 3].includes(draft.step) ? draft.step : 1;
+
+  if (step >= 2 && collectProblems(1).length > 0) {
+    step = 1;
+  } else if (step === 3 && collectProblems(2).length > 0) {
+    step = 2;
+  }
+
+  if (step === 3) {
+    renderSummary();   // 3단계 확인 화면은 되살린 값으로 다시 그림
+  }
+
+  showStep(step);   // 초점은 옮기지 않음 (새로고침한 화면 위치를 그대로 둠)
+
+  draftStatus.textContent = "작성하던 문의를 불러왔어요. " + step + "단계(" + stepNames[step] + ")부터 이어서 작성하세요.";
+  draftDiscard.hidden = false;
+}
+
+// 처음부터 입력하기 : 임시값을 지우고 빈 1단계로. 보낸 문의(내 문의 내역)는 그대로 남음
+function handleDraftDiscard() {
+  if (isSaving) {
+    return;
+  }
+
+  clearDraft();
+  resetInquiry();   // 입력·선택·오류·연결 작업을 처음 상태로 되돌리고 1단계 제목으로 초점 이동
+  draftStatus.textContent = "작성하던 내용을 지웠어요. 처음부터 입력할 수 있어요.";
+}
+
+draftDiscard.addEventListener("click", handleDraftDiscard);
+contactForm.addEventListener("input", saveDraft);
+contactForm.addEventListener("change", saveDraft);
+
 
 /* ========== 내 문의 내역 (click 이벤트, 필터 + 결과 안내) ========== */
 /*
@@ -1505,3 +1677,5 @@ renderHistory();    // 저장된 문의가 있으면 처음부터 목록에 보�
 renderSnsField();   // 처음에는 SNS 영역이 숨겨지고 입력 칸이 disabled가 되도록 맞춤
 refreshAllFields(); // 칸마다 기본 안내 문구와 글자 수(0 / 최대)를 표시
 showStep(1); // 페이지가 열릴 때 1단계로 시작. **위로 옮기지 않기**
+restoreDraft();      // 같은 탭에서 새로고침했다면 작성하던 문의를 불러옴 (13주차) **showStep(1) 아래에 두기**
+draftReady = true;   // 이제부터 입력·단계 이동을 임시 보관
