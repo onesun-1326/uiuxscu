@@ -1416,12 +1416,19 @@ function formatSavedAt(iso) {
 }
 
 // 기록 하나를 목록 항목(li)으로 만듦. 글자는 textContent로 넣어 입력 내용이 코드로 해석되지 않게 함
+let historyDetailCount = 0;   // 항목마다 다른 id를 붙이기 위한 번호 (버튼과 펼칠 영역을 aria-controls로 잇는 데 씀)
+
 function createHistoryItem(record) {
   const item = document.createElement("li");
   item.className = "history-item";
 
+  historyDetailCount += 1;
+  const headId = "history-head-" + historyDetailCount;
+  const detailId = "history-detail-" + historyDetailCount;
+
   const head = document.createElement("div");
   head.className = "history-head";
+  head.id = headId;
 
   const type = document.createElement("span");
   type.className = "history-type";
@@ -1459,8 +1466,43 @@ function createHistoryItem(record) {
   const message = document.createElement("p");
   message.className = "history-message";
   const text = String(record.message || "");
-  message.textContent = text.length > 60 ? text.slice(0, 60) + "…" : text;
+  const isCut = text.length > 60;
+  message.textContent = isCut ? text.slice(0, 60) + "…" : text;
   item.append(message);
+
+  // 14주차 : 잘린 내용이나 SNS 정보가 있으면 '전체 내용 보기'로 카드 안에서 펼쳐 봄
+  // 펼침·접힘은 FAQ 아코디언·모바일 메뉴와 같은 공통 함수 setExpanded()를 사용
+  const sns = typeof record.sns === "string" ? record.sns : "";
+
+  if (isCut || sns !== "") {
+    const detail = document.createElement("div");
+    detail.className = "history-detail is-collapsed";
+    detail.id = detailId;
+
+    const fullMessage = document.createElement("p");
+    fullMessage.className = "history-full-message";
+    fullMessage.textContent = text;
+    detail.append(fullMessage);
+
+    if (sns !== "") {
+      const snsLine = document.createElement("p");
+      snsLine.className = "history-meta";
+      snsLine.textContent = "SNS 답변 : " + sns;
+      detail.append(snsLine);
+    }
+
+    const toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "history-toggle";
+    toggle.dataset.openLabel = "전체 내용 보기";
+    toggle.dataset.closeLabel = "접기";
+    toggle.textContent = "전체 내용 보기";
+    toggle.setAttribute("aria-expanded", "false");
+    toggle.setAttribute("aria-controls", detailId);
+    toggle.setAttribute("aria-describedby", headId);   // 버튼마다 이름이 같으므로, 어느 문의(유형·날짜)의 버튼인지 함께 읽힘
+
+    item.append(detail, toggle);
+  }
 
   return item;
 }
@@ -1509,6 +1551,21 @@ function renderHistory() {
     historyStatus.textContent = "전체 " + records.length + "건 중 '" + filterName + "' " + visible.length + "건을 표시합니다.";
   }
 }
+
+// 14주차 : '전체 내용 보기' 버튼. 목록은 다시 그려지므로 버튼마다가 아니라 목록 전체에 한 번만 연결
+historyList.addEventListener("click", function (event) {
+  const toggle = event.target.closest(".history-toggle");
+
+  if (!toggle) {
+    return;
+  }
+
+  const isOpen = !isExpanded(toggle);
+  setExpanded(toggle, isOpen);   // 펼칠 영역 표시, aria-expanded, 버튼 문구(전체 내용 보기 ↔ 접기)를 함께 바꿈
+
+  // 펼치면 잘린 미리보기는 숨기고 전체 문장만 보이게 함 (같은 내용이 두 번 보이지 않게)
+  toggle.closest(".history-item").querySelector(".history-message").hidden = isOpen;
+});
 
 // 필터 버튼은 목록을 다시 그려도 그대로 남으므로 한 번만 연결하면 됨 (작업물 필터와 같은 공통 함수)
 initFilterGroup(document.querySelector(".history-filter"), "filter", function (filter) {

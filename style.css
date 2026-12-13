@@ -1169,6 +1169,46 @@ body.dark .button-link:hover{
     overflow-wrap: anywhere;
 }
 
+.history-message[hidden]{
+    display: none;
+}
+
+/* 14주차 : 내 문의 내역 '전체 내용 보기' (펼침·접힘은 공통 함수 setExpanded가 is-collapsed로 처리) */
+.history-detail{
+    margin-top: 8px;
+}
+
+.history-detail.is-collapsed{
+    display: none;
+}
+
+.history-full-message{
+    margin: 0;
+    color: var(--text);
+    white-space: pre-wrap;        /* 문의할 때 넣은 줄바꿈을 그대로 보여 줌 */
+    overflow-wrap: anywhere;
+}
+
+.history-toggle{
+    margin-top: 12px;
+    min-height: 44px;
+    padding: 8px 16px;
+    color: var(--text);
+    background-color: var(--surface);
+    border: 2px solid var(--green);
+    font-size: 0.95em;
+}
+
+.history-toggle:hover{
+    color: var(--text);
+    background-color: var(--surface-soft);
+}
+
+/* 펼친 상태 : 글자 문구(접기)와 함께 배경색도 바뀜 */
+.history-toggle[aria-expanded="true"]{
+    background-color: var(--surface-soft);
+}
+
 /* 결과 없음 안내 : 이유 + 다음 행동 */
 .history-empty{
     padding: 24px;
