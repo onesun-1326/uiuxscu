@@ -18,8 +18,8 @@
     사용자 : 작업물을 보러 온 사람 (채용 담당자, 협업 제안자, 동료 창작자)
     목적 : 어떤 작업을 하는 사람인지 빠르게 파악한다.
     핵심 행동 : 관심 분야를 골라 작업물을 보고, 원본으로 이동하거나 문의를 남긴다.
-    정보 순서 : 소개 > 작업 분야 > 작업물 > 문의하기 > 내 문의
-    메뉴 : 소개 / 작업 분야 / 작업물 / 문의하기 / 내 문의 (각 메뉴는 같은 이름의 영역으로 이동)
+    정보 순서 : 소개 > 작업 분야 > 작업물 > 문의하기 > 내 문의 내역
+    메뉴 : 소개 / 작업 분야 / 작업물 / 문의하기 / 내 문의 내역 (각 메뉴는 같은 이름의 영역으로 이동. 메뉴 이름과 영역 제목을 같게 맞춤 : 기말)
   -->
   <header>
     <h1>SEONWON</h1>
@@ -41,7 +41,7 @@
         <li><a href="#fields">작업 분야</a></li>
         <li><a href="#works">작업물</a></li>
         <li><a href="#contact">문의하기</a></li>
-        <li><a href="#history">문의내역</a></li>
+        <li><a href="#history">내 문의 내역</a></li>
       </ul>
     </nav>
   </header>
@@ -210,18 +210,19 @@
           <div class="field" role="group" aria-labelledby="interestLabel">
             <div id="interestLabel" class="field-label">관심 분야 <span class="required">(필수, 1개 이상)</span></div>
 
-            <div class="work-filter">
-              <label class="checkrow">
+            <!-- 선택 칸 : label 전체가 누르는 영역 (기말, 작업물 필터용 클래스 work-filter를 쓰던 것을 전용 클래스로 분리) -->
+            <div class="choice-group">
+              <label class="checkrow choice-item">
                 <input type="checkbox" class="interest-check" name="interest" value="3d">
                 3D 그래픽
               </label>
 
-              <label class="checkrow">
+              <label class="checkrow choice-item">
                 <input type="checkbox" class="interest-check" name="interest" value="illust">
                 2D 일러스트
               </label>
 
-              <label class="checkrow">
+              <label class="checkrow choice-item">
                 <input type="checkbox" class="interest-check" name="interest" value="video">
                 AI 영상
               </label>
